@@ -49,7 +49,21 @@ public class CallbackService {
         if (request.variables() != null && !request.variables().isEmpty()) {
             runtimeService.setVariables(request.processInstanceId(), request.variables());
         }
+        if (correlation.getStatus() == CallbackStatus.SUCCESS) {
+            resumeWaitingExecution(correlation);
+        }
         auditService.record(AuditEventType.CALLBACK, AuditResult.SUCCESS, "Processed callback " + request.backendCorrelationId());
         return new WorkflowCallbackResponse(request.backendCorrelationId(), correlation.getStatus().name(), true);
+    }
+
+    private void resumeWaitingExecution(CallbackCorrelationEntity correlation) {
+        if (correlation.getExecutionId() == null || correlation.getExecutionId().isBlank()) {
+            throw new ApiException(
+                    ErrorCode.CALLBACK_MISMATCH,
+                    HttpStatus.CONFLICT,
+                    "Callback correlation does not contain a waiting execution id"
+            );
+        }
+        runtimeService.trigger(correlation.getExecutionId());
     }
 }
