@@ -1,0 +1,68 @@
+package com.ocbc.infinity.workflowengine.audit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+
+import com.ocbc.infinity.workflowengine.common.AuditEventType;
+import com.ocbc.infinity.workflowengine.common.AuditResult;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class AuditServiceTest {
+
+    private static final Instant NOW = Instant.parse("2026-07-05T00:00:00Z");
+
+    @Mock
+    AuditEventRepository repository;
+
+    @Test
+    void recordPersistsBasicAuditEvent() {
+        var service = new AuditService(repository, Clock.fixed(NOW, ZoneOffset.UTC));
+        var captor = ArgumentCaptor.forClass(AuditEventEntity.class);
+
+        service.record(AuditEventType.PROCESS, AuditResult.SUCCESS, "started");
+
+        verify(repository).save(captor.capture());
+        assertThat(captor.getValue().getEventType()).isEqualTo(AuditEventType.PROCESS);
+        assertThat(captor.getValue().getResult()).isEqualTo(AuditResult.SUCCESS);
+        assertThat(captor.getValue().getMessage()).isEqualTo("started");
+        assertThat(captor.getValue().getCreatedOn()).isEqualTo(NOW);
+    }
+
+    @Test
+    void recordTaskEventPersistsWorkflowContext() {
+        var service = new AuditService(repository, Clock.fixed(NOW, ZoneOffset.UTC));
+        var captor = ArgumentCaptor.forClass(AuditEventEntity.class);
+
+        service.recordTaskEvent("MSMod", "proc-1", "task-1", "approved");
+
+        verify(repository).save(captor.capture());
+        assertThat(captor.getValue().getEventType()).isEqualTo(AuditEventType.TASK);
+        assertThat(captor.getValue().getWorkflowKey()).isEqualTo("MSMod");
+        assertThat(captor.getValue().getProcessInstanceId()).isEqualTo("proc-1");
+        assertThat(captor.getValue().getTaskId()).isEqualTo("task-1");
+    }
+
+    @Test
+    void recentForBusinessKeyDelegatesToRepository() {
+        var event = new AuditEventEntity();
+        when(repository.findTop100ByWorkflowKeyAndBusinessKeyOrderByCreatedOnDesc("MSMod", "REQ-1"))
+                .thenReturn(List.of(event));
+        var service = new AuditService(repository, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThat(service.recentForBusinessKey("MSMod", "REQ-1")).containsExactly(event);
+        verify(repository).findTop100ByWorkflowKeyAndBusinessKeyOrderByCreatedOnDesc("MSMod", "REQ-1");
+        verify(repository).findTop100ByWorkflowKeyAndBusinessKeyOrderByCreatedOnDesc(any(), any());
+    }
+}
