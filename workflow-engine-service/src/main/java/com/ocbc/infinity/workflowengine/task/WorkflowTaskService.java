@@ -10,6 +10,7 @@ import com.ocbc.infinity.workflowengine.common.AuditEventType;
 import com.ocbc.infinity.workflowengine.common.AuditResult;
 import com.ocbc.infinity.workflowengine.exception.ApiException;
 import com.ocbc.infinity.workflowengine.exception.ErrorCode;
+import com.ocbc.infinity.workflowengine.identity.AuthenticatedUser;
 import com.ocbc.infinity.workflowengine.identity.JwtIdentityService;
 import com.ocbc.infinity.workflowengine.integration.ActionEvaluationRequest;
 import com.ocbc.infinity.workflowengine.integration.WorkflowBusinessClient;
@@ -51,6 +52,10 @@ public class WorkflowTaskService {
                 .taskAssignee(user.userId())
                 .active()
                 .list();
+        var directCandidates = taskService.createTaskQuery()
+                .taskCandidateUser(user.userId())
+                .active()
+                .list();
         var candidates = user.groups().isEmpty()
                 ? List.<Task>of()
                 : taskService.createTaskQuery()
@@ -59,6 +64,9 @@ public class WorkflowTaskService {
                         .list();
         var merged = new ArrayList<Task>();
         merged.addAll(assigned);
+        directCandidates.stream()
+                .filter(task -> merged.stream().noneMatch(existing -> existing.getId().equals(task.getId())))
+                .forEach(merged::add);
         candidates.stream()
                 .filter(task -> merged.stream().noneMatch(existing -> existing.getId().equals(task.getId())))
                 .forEach(merged::add);
@@ -72,6 +80,7 @@ public class WorkflowTaskService {
     public TaskSummaryResponse claim(String taskId) {
         var task = task(taskId);
         var user = identityService.currentUser();
+        assertCanClaim(task, user);
         taskService.claim(taskId, user.userId());
         auditService.record(AuditEventType.TASK, AuditResult.SUCCESS, "Claimed task " + taskId);
         return toSummary(taskService.createTaskQuery().taskId(taskId).singleResult());
@@ -81,6 +90,7 @@ public class WorkflowTaskService {
     public CompleteTaskResponse complete(String taskId, CompleteTaskRequest request) {
         var task = task(taskId);
         var user = identityService.currentUser();
+        assertCanComplete(task, user);
         var variables = runtimeService.getVariables(task.getProcessInstanceId());
         var workflowKey = stringVariable(variables, "workflowKey");
         var workflowVersion = intVariable(variables, "workflowVersion");
@@ -135,6 +145,37 @@ public class WorkflowTaskService {
         if (task.getAssignee() == null || task.getAssignee().isBlank()) {
             taskService.claim(task.getId(), userId);
         }
+    }
+
+    private void assertCanClaim(Task task, AuthenticatedUser user) {
+        if (task.getAssignee() != null && !task.getAssignee().isBlank()) {
+            if (user.userId().equals(task.getAssignee())) {
+                return;
+            }
+            throw new ApiException(ErrorCode.UNAUTHORIZED, HttpStatus.FORBIDDEN, "Task is already assigned to another user");
+        }
+        if (!isCandidate(task, user)) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED, HttpStatus.FORBIDDEN, "User is not a candidate for this task");
+        }
+    }
+
+    private void assertCanComplete(Task task, AuthenticatedUser user) {
+        if (task.getAssignee() != null && !task.getAssignee().isBlank()) {
+            if (user.userId().equals(task.getAssignee())) {
+                return;
+            }
+            throw new ApiException(ErrorCode.UNAUTHORIZED, HttpStatus.FORBIDDEN, "Only the assignee can complete this task");
+        }
+        if (!isCandidate(task, user)) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED, HttpStatus.FORBIDDEN, "User is not a candidate for this task");
+        }
+    }
+
+    private boolean isCandidate(Task task, AuthenticatedUser user) {
+        return taskService.getIdentityLinksForTask(task.getId()).stream()
+                .filter(link -> "candidate".equals(link.getType()))
+                .anyMatch(link -> user.userId().equals(link.getUserId())
+                        || (link.getGroupId() != null && user.groups().contains(link.getGroupId())));
     }
 
     private Task task(String taskId) {
