@@ -14,6 +14,9 @@ import com.ocbc.infinity.workflowengine.identity.AuthenticatedUser;
 import com.ocbc.infinity.workflowengine.identity.JwtIdentityService;
 import com.ocbc.infinity.workflowengine.integration.ActionEvaluationRequest;
 import com.ocbc.infinity.workflowengine.integration.WorkflowBusinessClient;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
+import org.flowable.common.engine.api.FlowableOptimisticLockingException;
+import org.flowable.common.engine.api.FlowableTaskAlreadyClaimedException;
 import org.flowable.engine.RuntimeService;
 import org.flowable.engine.TaskService;
 import org.flowable.identitylink.api.IdentityLink;
@@ -103,6 +106,7 @@ public class WorkflowTaskService {
         var task = task(taskId);
         var user = identityService.currentUser();
         assertCanComplete(task, user);
+        claimIfNeeded(task, user.userId());
         var variables = runtimeService.getVariables(task.getProcessInstanceId());
         var workflowKey = stringVariable(variables, "workflowKey");
         var workflowVersion = intVariable(variables, "workflowVersion");
@@ -145,18 +149,35 @@ public class WorkflowTaskService {
         runtimeService.setVariables(task.getProcessInstanceId(), completionVariables);
         var completed = evaluation.completeCurrentTask();
         if (completed) {
-            claimIfNeeded(task, user.userId());
-            taskService.complete(taskId, completionVariables);
+            try {
+                taskService.complete(taskId, completionVariables);
+            } catch (FlowableObjectNotFoundException | FlowableOptimisticLockingException exception) {
+                throw new ApiException(
+                        ErrorCode.TASK_ACTION_NOT_ALLOWED,
+                        HttpStatus.CONFLICT,
+                        "Task changed before completion could be saved"
+                );
+            }
         }
 
         auditService.record(AuditEventType.TASK, AuditResult.SUCCESS, "Completed action " + request.actionCode());
         return new CompleteTaskResponse(taskId, request.actionCode(), evaluation.decision(), evaluation.businessStatus(), completed);
     }
 
-    private void claimIfNeeded(Task task, String userId) {
+    private boolean claimIfNeeded(Task task, String userId) {
         if (task.getAssignee() == null || task.getAssignee().isBlank()) {
-            taskService.claim(task.getId(), userId);
+            try {
+                taskService.claim(task.getId(), userId);
+                return true;
+            } catch (FlowableTaskAlreadyClaimedException exception) {
+                throw new ApiException(
+                        ErrorCode.TASK_ACTION_NOT_ALLOWED,
+                        HttpStatus.CONFLICT,
+                        "Task is already claimed by another user"
+                );
+            }
         }
+        return false;
     }
 
     private void assertCanClaim(Task task, AuthenticatedUser user) {

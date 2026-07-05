@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -18,6 +20,8 @@ import com.ocbc.infinity.workflowengine.identity.AuthenticatedUser;
 import com.ocbc.infinity.workflowengine.identity.JwtIdentityService;
 import com.ocbc.infinity.workflowengine.integration.ActionEvaluationResponse;
 import com.ocbc.infinity.workflowengine.integration.WorkflowBusinessClient;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
+import org.flowable.common.engine.api.FlowableTaskAlreadyClaimedException;
 import org.flowable.engine.RuntimeService;
 import org.flowable.engine.TaskService;
 import org.flowable.identitylink.api.IdentityLink;
@@ -167,6 +171,51 @@ class WorkflowTaskServiceTest {
 
         verify(taskService).claim("task-1", "U1");
         verify(taskService).complete(eq("task-1"), org.mockito.ArgumentMatchers.<Map<String, Object>>any());
+        var inOrder = inOrder(taskService, businessClient);
+        inOrder.verify(taskService).claim("task-1", "U1");
+        inOrder.verify(businessClient).evaluateAction(any());
+    }
+
+    @Test
+    void completeRejectsIfPreClaimDetectsConcurrentClaim() {
+        var task = task("task-1", "proc-1", "TAApproval", null);
+        var query = taskQuery(task);
+        var candidate = candidateGroup("TA Admin");
+        when(taskService.createTaskQuery()).thenReturn(query);
+        when(identityService.currentUser()).thenReturn(user("U1", List.of("TA Admin")));
+        when(taskService.getIdentityLinksForTask("task-1")).thenReturn(List.of(candidate));
+        doThrow(new FlowableTaskAlreadyClaimedException("task-1", "U2")).when(taskService).claim("task-1", "U1");
+
+        assertThatThrownBy(() -> service.complete("task-1", new CompleteTaskRequest("TAApprove", null, Map.of())))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("already claimed");
+        verify(businessClient, never()).evaluateAction(any());
+    }
+
+    @Test
+    void completeMapsFlowableRaceOnCompletionToApiConflict() {
+        var task = task("task-1", "proc-1", "TAApproval", "U1");
+        var query = taskQuery(task);
+        when(taskService.createTaskQuery()).thenReturn(query);
+        when(identityService.currentUser()).thenReturn(user("U1", List.of("TA Admin")));
+        when(runtimeService.getVariables("proc-1")).thenReturn(Map.of("workflowKey", "MSMod", "workflowVersion", 1));
+        when(businessClient.evaluateAction(any())).thenReturn(new ActionEvaluationResponse(
+                "SUCCESS",
+                "Pending ITSO Approval",
+                "ITSOApproval",
+                new ActionEvaluationResponse.Route(false, true),
+                Map.of(),
+                List.of(),
+                List.of(),
+                null,
+                null
+        ));
+        doThrow(new FlowableObjectNotFoundException("missing task")).when(taskService)
+                .complete(eq("task-1"), org.mockito.ArgumentMatchers.<Map<String, Object>>any());
+
+        assertThatThrownBy(() -> service.complete("task-1", new CompleteTaskRequest("TAApprove", null, Map.of())))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("Task changed before completion");
     }
 
     @Test
