@@ -46,6 +46,7 @@ workflow-engine:
   integration:
     business-service:
       base-url: ${BUSINESS_SERVICE_BASE_URL:http://localhost:8090}
+      service-token: ${BUSINESS_SERVICE_TOKEN:}
       connect-timeout-ms: 3000
       read-timeout-ms: 30000
     mail:

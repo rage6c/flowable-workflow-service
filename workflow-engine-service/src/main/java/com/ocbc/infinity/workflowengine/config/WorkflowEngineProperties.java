@@ -130,6 +130,7 @@ public class WorkflowEngineProperties {
 
     public static class BusinessService {
         private String baseUrl;
+        private String serviceToken;
         private int connectTimeoutMs = 3000;
         private int readTimeoutMs = 30000;
 
@@ -139,6 +140,14 @@ public class WorkflowEngineProperties {
 
         public void setBaseUrl(String baseUrl) {
             this.baseUrl = baseUrl;
+        }
+
+        public String getServiceToken() {
+            return serviceToken;
+        }
+
+        public void setServiceToken(String serviceToken) {
+            this.serviceToken = serviceToken;
         }
 
         public int getConnectTimeoutMs() {
