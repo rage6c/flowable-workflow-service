@@ -47,11 +47,17 @@
 
     <userTask id="ITSOApproval"
               name="IT System Owner Approval"
-              flowable:candidateUsers="${selectedITSOs}"
-              flowable:candidateGroups="${itsoCandidateGroups}">
+              flowable:assignee="${itsoAssignee}">
       <documentation>
-        ITSO candidate users/groups are supplied by .NET and stored as process variables.
+        ITSO approvers are supplied by .NET in process variable itsoApproverList.
+        Flowable creates one parallel task per ITSO approver. All ITSO approvers must approve,
+        while any ITSOReject or Cancel action can complete the multi-instance approval early.
       </documentation>
+      <multiInstanceLoopCharacteristics isSequential="false"
+                                        flowable:collection="itsoApproverList"
+                                        flowable:elementVariable="itsoAssignee">
+        <completionCondition xsi:type="tFormalExpression"><![CDATA[${actionCode == 'ITSOReject' || actionCode == 'Cancel' || nrOfCompletedInstances == nrOfInstances}]]></completionCondition>
+      </multiInstanceLoopCharacteristics>
     </userTask>
 
     <exclusiveGateway id="RouteAfterITSOApproval" name="Route after ITSO approval" />
