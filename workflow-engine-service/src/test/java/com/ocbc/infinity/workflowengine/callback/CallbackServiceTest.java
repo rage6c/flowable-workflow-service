@@ -17,7 +17,6 @@ import com.ocbc.infinity.workflowengine.exception.ApiException;
 import org.flowable.engine.RuntimeService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -83,6 +82,19 @@ class CallbackServiceTest {
         assertThatThrownBy(() -> service.handle(new WorkflowCallbackRequest("cb-1", "MSMod", "other", null, "SUCCESS", null, null, null)))
                 .isInstanceOf(ApiException.class)
                 .hasMessageContaining("mismatch");
+    }
+
+    @Test
+    void handleRejectsUnknownCallbackStatus() {
+        var service = new CallbackService(repository, runtimeService, auditService, clock);
+        var correlation = correlation("cb-1", "proc-1", "exec-1", CallbackStatus.PENDING);
+        when(repository.findById("cb-1")).thenReturn(Optional.of(correlation));
+
+        assertThatThrownBy(() -> service.handle(new WorkflowCallbackRequest("cb-1", "MSMod", "proc-1", null, "PARTIAL_SUCCESS", null, null, null)))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("Unknown callback status");
+        verify(repository, never()).save(correlation);
+        verify(runtimeService, never()).trigger("exec-1");
     }
 
     @Test

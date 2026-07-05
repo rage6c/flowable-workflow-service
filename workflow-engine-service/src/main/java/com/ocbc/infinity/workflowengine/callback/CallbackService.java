@@ -43,7 +43,7 @@ public class CallbackService {
         if (correlation.getStatus() == CallbackStatus.SUCCESS) {
             return new WorkflowCallbackResponse(request.backendCorrelationId(), correlation.getStatus().name(), false);
         }
-        correlation.setStatus(CallbackStatus.valueOf(request.status().toUpperCase()));
+        correlation.setStatus(parseStatus(request.status()));
         correlation.setUpdatedOn(Instant.now(clock));
         repository.save(correlation);
         if (request.variables() != null && !request.variables().isEmpty()) {
@@ -54,6 +54,25 @@ public class CallbackService {
         }
         auditService.record(AuditEventType.CALLBACK, AuditResult.SUCCESS, "Processed callback " + request.backendCorrelationId());
         return new WorkflowCallbackResponse(request.backendCorrelationId(), correlation.getStatus().name(), true);
+    }
+
+    private static CallbackStatus parseStatus(String status) {
+        if (status == null || status.isBlank()) {
+            throw new ApiException(
+                    ErrorCode.CALLBACK_MISMATCH,
+                    HttpStatus.BAD_REQUEST,
+                    "Unknown callback status: " + status
+            );
+        }
+        try {
+            return CallbackStatus.valueOf(status.toUpperCase());
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(
+                    ErrorCode.CALLBACK_MISMATCH,
+                    HttpStatus.BAD_REQUEST,
+                    "Unknown callback status: " + status
+            );
+        }
     }
 
     private void resumeWaitingExecution(CallbackCorrelationEntity correlation) {
