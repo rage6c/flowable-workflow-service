@@ -1,0 +1,59 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: workflow-engine-service
+  datasource:
+    url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=workflow_engine;encrypt=true;trustServerCertificate=true}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:ChangeMe!}
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+
+flowable:
+  async-executor-activate: true
+  database-schema-update: true
+  check-process-definitions: false
+  history-level: full
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+workflow-engine:
+  security:
+    jwt:
+      issuer: ${JWT_ISSUER:ocbc-infinity}
+      audience: ${JWT_AUDIENCE:workflow-engine-service}
+      groups-claim: ${JWT_GROUPS_CLAIM:groups}
+      shared-secret: ${JWT_SHARED_SECRET:change-me-change-me-change-me-change-me}
+      key-cache-seconds: 300
+    admin-groups:
+      - START Microservice TA Admin
+      - WORKFLOW_ENGINE_ADMIN
+  integration:
+    business-service:
+      base-url: ${BUSINESS_SERVICE_BASE_URL:http://localhost:8090}
+      connect-timeout-ms: 3000
+      read-timeout-ms: 30000
+    mail:
+      mode: SMTP
+      from-address: ${MAIL_FROM:workflow-engine@bank.example}
+      task-url-template: ${TASK_URL_TEMPLATE:https://start.example/tasks/{taskId}}
+      group-mailboxes:
+        TA Admin: ${TA_ADMIN_MAILBOX:ta-admin@bank.example}
+  callbacks:
+    default-timeout-seconds: 900
+    max-retry-attempts: 5

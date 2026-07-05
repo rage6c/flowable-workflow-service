@@ -1,0 +1,12 @@
+package com.ocbc.infinity.workflowengine.exception;
+
+public enum ErrorCode {
+    WORKFLOW_NOT_FOUND,
+    WORKFLOW_VERSION_NOT_ACTIVE,
+    TASK_ACTION_NOT_ALLOWED,
+    BUSINESS_VALIDATION_FAILED,
+    CALLBACK_MISMATCH,
+    MIGRATION_UNSAFE,
+    UNAUTHORIZED,
+    INTERNAL_ERROR
+}

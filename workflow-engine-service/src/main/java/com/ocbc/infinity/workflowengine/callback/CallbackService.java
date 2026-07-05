@@ -1,0 +1,55 @@
+package com.ocbc.infinity.workflowengine.callback;
+
+import java.time.Clock;
+import java.time.Instant;
+
+import com.ocbc.infinity.workflowengine.audit.AuditService;
+import com.ocbc.infinity.workflowengine.common.AuditEventType;
+import com.ocbc.infinity.workflowengine.common.AuditResult;
+import com.ocbc.infinity.workflowengine.exception.ApiException;
+import com.ocbc.infinity.workflowengine.exception.ErrorCode;
+import org.flowable.engine.RuntimeService;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class CallbackService {
+
+    private final CallbackCorrelationRepository repository;
+    private final RuntimeService runtimeService;
+    private final AuditService auditService;
+    private final Clock clock;
+
+    public CallbackService(
+            CallbackCorrelationRepository repository,
+            RuntimeService runtimeService,
+            AuditService auditService,
+            Clock clock
+    ) {
+        this.repository = repository;
+        this.runtimeService = runtimeService;
+        this.auditService = auditService;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public WorkflowCallbackResponse handle(WorkflowCallbackRequest request) {
+        var correlation = repository.findById(request.backendCorrelationId())
+                .orElseThrow(() -> new ApiException(ErrorCode.CALLBACK_MISMATCH, HttpStatus.CONFLICT, "Callback correlation not found"));
+        if (!correlation.getProcessInstanceId().equals(request.processInstanceId())) {
+            throw new ApiException(ErrorCode.CALLBACK_MISMATCH, HttpStatus.CONFLICT, "Callback process instance mismatch");
+        }
+        if (correlation.getStatus() == CallbackStatus.SUCCESS) {
+            return new WorkflowCallbackResponse(request.backendCorrelationId(), correlation.getStatus().name(), false);
+        }
+        correlation.setStatus(CallbackStatus.valueOf(request.status().toUpperCase()));
+        correlation.setUpdatedOn(Instant.now(clock));
+        repository.save(correlation);
+        if (request.variables() != null && !request.variables().isEmpty()) {
+            runtimeService.setVariables(request.processInstanceId(), request.variables());
+        }
+        auditService.record(AuditEventType.CALLBACK, AuditResult.SUCCESS, "Processed callback " + request.backendCorrelationId());
+        return new WorkflowCallbackResponse(request.backendCorrelationId(), correlation.getStatus().name(), true);
+    }
+}
