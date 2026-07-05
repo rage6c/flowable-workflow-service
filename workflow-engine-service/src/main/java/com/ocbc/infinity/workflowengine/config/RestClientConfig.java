@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.client.RestClient;
 import org.slf4j.MDC;
 
@@ -30,6 +31,9 @@ public class RestClientConfig {
                     var authentication = SecurityContextHolder.getContext().getAuthentication();
                     if (authentication != null && authentication.isAuthenticated()) {
                         request.getHeaders().set(ACTOR_USER_ID_HEADER, authentication.getName());
+                        if (authentication instanceof JwtAuthenticationToken jwtAuthentication) {
+                            request.getHeaders().setBearerAuth(jwtAuthentication.getToken().getTokenValue());
+                        }
                     }
                     return execution.execute(request, body);
                 })
