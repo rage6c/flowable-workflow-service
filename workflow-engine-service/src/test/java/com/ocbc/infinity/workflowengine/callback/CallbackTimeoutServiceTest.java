@@ -25,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(MockitoExtension.class)
 class CallbackTimeoutServiceTest {
@@ -104,6 +105,13 @@ class CallbackTimeoutServiceTest {
         verify(runtimeService).setVariables(org.mockito.Mockito.eq("proc-1"), variablesCaptor.capture());
         assertThat(variablesCaptor.getValue()).containsEntry("callbackTimedOut", true);
         verify(runtimeService).trigger("exec-1");
+    }
+
+    @Test
+    void processExpiredCallbacksDoesNotWrapBackendRpcInTransaction() throws NoSuchMethodException {
+        var method = CallbackTimeoutService.class.getMethod("processExpiredCallbacks");
+
+        assertThat(method.isAnnotationPresent(Transactional.class)).isFalse();
     }
 
     private CallbackTimeoutService service() {
