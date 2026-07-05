@@ -107,6 +107,7 @@ public class WorkflowTaskService {
         var task = task(taskId);
         var user = identityService.currentUser();
         assertCanComplete(task, user);
+        assertRemarksIfRequired(request.actionCode(), request.remarks());
         claimIfNeeded(task, user.userId());
         var variables = runtimeService.getVariables(task.getProcessInstanceId());
         var workflowKey = stringVariable(variables, "workflowKey");
@@ -168,6 +169,20 @@ public class WorkflowTaskService {
                 taskAuditContext(task, request.actionCode(), variables)
         );
         return new CompleteTaskResponse(taskId, request.actionCode(), evaluation.decision(), evaluation.businessStatus(), completed);
+    }
+
+    private static void assertRemarksIfRequired(String actionCode, String remarks) {
+        if (requiresRemarks(actionCode) && (remarks == null || remarks.isBlank())) {
+            throw new ApiException(
+                    ErrorCode.TASK_ACTION_NOT_ALLOWED,
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Remarks are required for " + actionCode
+            );
+        }
+    }
+
+    private static boolean requiresRemarks(String actionCode) {
+        return "Cancel".equalsIgnoreCase(actionCode) || "TAReject".equalsIgnoreCase(actionCode);
     }
 
     private AuditContext taskAuditContext(Task task, String actionCode) {

@@ -118,6 +118,32 @@ class WorkflowTaskServiceTest {
     }
 
     @Test
+    void completeRequiresRemarksForCancel() {
+        var task = task("task-1", "proc-1", "TAApproval", "U1");
+        var query = taskQuery(task);
+        when(taskService.createTaskQuery()).thenReturn(query);
+        when(identityService.currentUser()).thenReturn(user("U1", List.of("TA Admin")));
+
+        assertThatThrownBy(() -> service.complete("task-1", new CompleteTaskRequest("Cancel", " ", Map.of())))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("Remarks are required for Cancel");
+        verify(businessClient, never()).evaluateAction(any());
+    }
+
+    @Test
+    void completeRequiresRemarksForTaReject() {
+        var task = task("task-1", "proc-1", "TAApproval", "U1");
+        var query = taskQuery(task);
+        when(taskService.createTaskQuery()).thenReturn(query);
+        when(identityService.currentUser()).thenReturn(user("U1", List.of("TA Admin")));
+
+        assertThatThrownBy(() -> service.complete("task-1", new CompleteTaskRequest("TAReject", null, Map.of())))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("Remarks are required for TAReject");
+        verify(businessClient, never()).evaluateAction(any());
+    }
+
+    @Test
     void completeCallsBusinessServiceAndCompletesAssignedTask() {
         var task = task("task-1", "proc-1", "TAApproval", "U1");
         var query = taskQuery(task);
