@@ -3,6 +3,7 @@ package com.ocbc.infinity.workflowengine.identity;
 import java.util.List;
 
 import com.ocbc.infinity.workflowengine.config.WorkflowEngineProperties;
+import com.ocbc.infinity.workflowengine.security.JwtClaimUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
@@ -25,19 +26,9 @@ public class JwtIdentityService {
                     jwtAuthentication.getName(),
                     jwt.getClaimAsString("name"),
                     jwt.getClaimAsString("email"),
-                    claimAsStringList(jwt.getClaims().get(properties.getSecurity().getJwt().getGroupsClaim()))
+                    JwtClaimUtils.stringList(jwt.getClaims().get(properties.getSecurity().getJwt().getGroupsClaim()))
             );
         }
         return new AuthenticatedUser("anonymous", "anonymous", null, null, List.of());
-    }
-
-    private static List<String> claimAsStringList(Object claim) {
-        if (claim instanceof List<?> values) {
-            return values.stream().map(String::valueOf).toList();
-        }
-        if (claim instanceof String singleValue && !singleValue.isBlank()) {
-            return List.of(singleValue.split(","));
-        }
-        return List.of();
     }
 }

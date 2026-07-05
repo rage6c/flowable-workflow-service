@@ -1,7 +1,6 @@
 package com.ocbc.infinity.workflowengine.security;
 
 import java.util.Collection;
-import java.util.List;
 
 import com.ocbc.infinity.workflowengine.common.WorkflowConstants;
 import com.ocbc.infinity.workflowengine.config.WorkflowEngineProperties;
@@ -49,7 +48,7 @@ public class SecurityConfig {
             WorkflowEngineProperties properties
     ) {
         return jwt -> {
-            var groups = claimAsStringList(jwt, properties.getSecurity().getJwt().getGroupsClaim());
+            var groups = JwtClaimUtils.stringList(jwt.getClaims().get(properties.getSecurity().getJwt().getGroupsClaim()));
             Collection<GrantedAuthority> authorities = groups.stream()
                     .map(group -> WorkflowConstants.GROUP_AUTHORITY_PREFIX + group)
                     .map(SimpleGrantedAuthority::new)
@@ -58,18 +57,6 @@ public class SecurityConfig {
             var username = firstNonBlank(jwt.getClaimAsString("preferred_username"), jwt.getSubject());
             return new JwtAuthenticationToken(jwt, authorities, username);
         };
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<String> claimAsStringList(Jwt jwt, String claimName) {
-        var claim = jwt.getClaims().get(claimName);
-        if (claim instanceof List<?> values) {
-            return values.stream().map(String::valueOf).toList();
-        }
-        if (claim instanceof String singleValue && !singleValue.isBlank()) {
-            return List.of(singleValue.split(","));
-        }
-        return List.of();
     }
 
     private static String firstNonBlank(String first, String second) {
