@@ -32,6 +32,11 @@ public class TaskController {
         return ApiResponse.ok(taskService.claim(taskId));
     }
 
+    @PostMapping("/{taskId}/unclaim")
+    public ApiResponse<TaskSummaryResponse> unclaim(@PathVariable String taskId) {
+        return ApiResponse.ok(taskService.unclaim(taskId));
+    }
+
     @PostMapping("/{taskId}/complete")
     public ApiResponse<CompleteTaskResponse> complete(
             @PathVariable String taskId,

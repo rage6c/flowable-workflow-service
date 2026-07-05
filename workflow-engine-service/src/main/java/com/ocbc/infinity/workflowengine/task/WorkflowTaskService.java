@@ -87,6 +87,18 @@ public class WorkflowTaskService {
     }
 
     @Transactional
+    public TaskSummaryResponse unclaim(String taskId) {
+        var task = task(taskId);
+        var user = identityService.currentUser();
+        if (!user.userId().equals(task.getAssignee())) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED, HttpStatus.FORBIDDEN, "Only the task assignee can unclaim this task");
+        }
+        taskService.unclaim(taskId);
+        auditService.record(AuditEventType.TASK, AuditResult.SUCCESS, "Unclaimed task " + taskId);
+        return toSummary(taskService.createTaskQuery().taskId(taskId).singleResult());
+    }
+
+    @Transactional
     public CompleteTaskResponse complete(String taskId, CompleteTaskRequest request) {
         var task = task(taskId);
         var user = identityService.currentUser();
