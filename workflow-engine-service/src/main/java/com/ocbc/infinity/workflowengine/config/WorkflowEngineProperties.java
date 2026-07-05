@@ -200,6 +200,7 @@ public class WorkflowEngineProperties {
     public static class Callbacks {
         private long defaultTimeoutSeconds = 900;
         private int maxRetryAttempts = 5;
+        private long timeoutScanDelayMs = 60000;
 
         public long getDefaultTimeoutSeconds() {
             return defaultTimeoutSeconds;
@@ -215,6 +216,14 @@ public class WorkflowEngineProperties {
 
         public void setMaxRetryAttempts(int maxRetryAttempts) {
             this.maxRetryAttempts = maxRetryAttempts;
+        }
+
+        public long getTimeoutScanDelayMs() {
+            return timeoutScanDelayMs;
+        }
+
+        public void setTimeoutScanDelayMs(long timeoutScanDelayMs) {
+            this.timeoutScanDelayMs = timeoutScanDelayMs;
         }
     }
 }

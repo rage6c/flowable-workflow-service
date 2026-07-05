@@ -57,3 +57,4 @@ workflow-engine:
   callbacks:
     default-timeout-seconds: 900
     max-retry-attempts: 5
+    timeout-scan-delay-ms: ${CALLBACK_TIMEOUT_SCAN_DELAY_MS:60000}
