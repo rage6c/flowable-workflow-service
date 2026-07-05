@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 
+import com.ocbc.infinity.workflowengine.audit.AuditContext;
 import com.ocbc.infinity.workflowengine.audit.AuditService;
 import com.ocbc.infinity.workflowengine.common.AuditEventType;
 import com.ocbc.infinity.workflowengine.common.AuditResult;
@@ -83,7 +84,12 @@ public class WorkflowVersionService {
         repositoryService.activateProcessDefinitionById(target.getFlowableProcessDefinitionId());
         definition.setActiveVersionId(target.getId());
         definitionRepository.save(definition);
-        auditService.record(AuditEventType.VERSION, AuditResult.SUCCESS, "Activated " + workflowKey + " v" + versionNo);
+        auditService.record(
+                AuditEventType.VERSION,
+                AuditResult.SUCCESS,
+                "Activated " + workflowKey + " v" + versionNo,
+                new AuditContext(workflowKey, versionNo, null, null, null, "Activate", null)
+        );
         return toResponse(workflowKey, target);
     }
 
@@ -98,13 +104,23 @@ public class WorkflowVersionService {
             definition.setActiveVersionId(null);
             definitionRepository.save(definition);
         }
-        auditService.record(AuditEventType.VERSION, AuditResult.SUCCESS, "Suspended " + workflowKey + " v" + versionNo);
+        auditService.record(
+                AuditEventType.VERSION,
+                AuditResult.SUCCESS,
+                "Suspended " + workflowKey + " v" + versionNo,
+                new AuditContext(workflowKey, versionNo, null, null, null, "Suspend", null)
+        );
         return toResponse(workflowKey, target);
     }
 
     @Transactional
     public WorkflowVersionResponse rollback(String workflowKey, int versionNo) {
-        auditService.record(AuditEventType.VERSION, AuditResult.SUCCESS, "Rollback requested for " + workflowKey + " v" + versionNo);
+        auditService.record(
+                AuditEventType.VERSION,
+                AuditResult.SUCCESS,
+                "Rollback requested for " + workflowKey + " v" + versionNo,
+                new AuditContext(workflowKey, versionNo, null, null, null, "Rollback", null)
+        );
         return activate(workflowKey, versionNo);
     }
 

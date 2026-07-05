@@ -3,6 +3,7 @@ package com.ocbc.infinity.workflowengine.callback;
 import java.time.Clock;
 import java.time.Instant;
 
+import com.ocbc.infinity.workflowengine.audit.AuditContext;
 import com.ocbc.infinity.workflowengine.audit.AuditService;
 import com.ocbc.infinity.workflowengine.common.AuditEventType;
 import com.ocbc.infinity.workflowengine.common.AuditResult;
@@ -52,8 +53,23 @@ public class CallbackService {
         if (correlation.getStatus() == CallbackStatus.SUCCESS) {
             resumeWaitingExecution(correlation);
         }
-        auditService.record(AuditEventType.CALLBACK, AuditResult.SUCCESS, "Processed callback " + request.backendCorrelationId());
+        auditService.record(
+                AuditEventType.CALLBACK,
+                AuditResult.SUCCESS,
+                "Processed callback " + request.backendCorrelationId(),
+                callbackContext(correlation)
+        );
         return new WorkflowCallbackResponse(request.backendCorrelationId(), correlation.getStatus().name(), true);
+    }
+
+    private static AuditContext callbackContext(CallbackCorrelationEntity correlation) {
+        return AuditContext.callback(new AuditContext.CallbackDetails(
+                correlation.getWorkflowKey(),
+                correlation.getWorkflowVersion(),
+                correlation.getProcessInstanceId(),
+                correlation.getOperation(),
+                correlation.getBackendCorrelationId()
+        ));
     }
 
     private static CallbackStatus parseStatus(String status) {

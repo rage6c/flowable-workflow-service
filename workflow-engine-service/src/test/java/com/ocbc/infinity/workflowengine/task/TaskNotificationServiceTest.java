@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Map;
 
+import com.ocbc.infinity.workflowengine.audit.AuditContext;
 import com.ocbc.infinity.workflowengine.audit.AuditService;
 import com.ocbc.infinity.workflowengine.common.AuditEventType;
 import com.ocbc.infinity.workflowengine.common.AuditResult;
@@ -58,7 +59,12 @@ class TaskNotificationServiceTest {
                 .containsExactly("owner@bank.example", "ta1@bank.example", "ta-admin@bank.example");
         assertThat(requestCaptor.getValue().subject()).isEqualTo("Workflow task assigned: TA Approval");
         assertThat(requestCaptor.getValue().body()).contains("http://workflow/tasks/task-1");
-        verify(auditService).record(AuditEventType.NOTIFICATION, AuditResult.SUCCESS, "Sent user-task notification for task-1");
+        verify(auditService).record(
+                org.mockito.Mockito.eq(AuditEventType.NOTIFICATION),
+                org.mockito.Mockito.eq(AuditResult.SUCCESS),
+                org.mockito.Mockito.eq("Sent user-task notification for task-1"),
+                org.mockito.Mockito.any(AuditContext.class)
+        );
     }
 
     @Test
@@ -81,7 +87,12 @@ class TaskNotificationServiceTest {
 
         service().sendTaskCreatedNotification("task-1");
 
-        verify(auditService).record(AuditEventType.NOTIFICATION, AuditResult.FAILURE, "Failed user-task notification for task-1");
+        verify(auditService).record(
+                org.mockito.Mockito.eq(AuditEventType.NOTIFICATION),
+                org.mockito.Mockito.eq(AuditResult.FAILURE),
+                org.mockito.Mockito.eq("Failed user-task notification for task-1"),
+                org.mockito.Mockito.any(AuditContext.class)
+        );
     }
 
     @Test

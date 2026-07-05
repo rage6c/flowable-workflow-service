@@ -12,11 +12,17 @@ import java.util.List;
 
 import com.ocbc.infinity.workflowengine.common.AuditEventType;
 import com.ocbc.infinity.workflowengine.common.AuditResult;
+import com.ocbc.infinity.workflowengine.config.RestClientConfig;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.MDC;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @ExtendWith(MockitoExtension.class)
 class AuditServiceTest {
@@ -25,6 +31,12 @@ class AuditServiceTest {
 
     @Mock
     AuditEventRepository repository;
+
+    @AfterEach
+    void clearThreadContext() {
+        SecurityContextHolder.clearContext();
+        MDC.clear();
+    }
 
     @Test
     void recordPersistsBasicAuditEvent() {
@@ -52,6 +64,36 @@ class AuditServiceTest {
         assertThat(captor.getValue().getWorkflowKey()).isEqualTo("MSMod");
         assertThat(captor.getValue().getProcessInstanceId()).isEqualTo("proc-1");
         assertThat(captor.getValue().getTaskId()).isEqualTo("task-1");
+    }
+
+    @Test
+    void recordPersistsExplicitContextActorAndCorrelationId() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "U1",
+                "n/a",
+                List.of(new SimpleGrantedAuthority("GROUP_TA Admin"))
+        ));
+        MDC.put(RestClientConfig.CORRELATION_ID_MDC_KEY, "corr-1");
+        var service = new AuditService(repository, Clock.fixed(NOW, ZoneOffset.UTC));
+        var captor = ArgumentCaptor.forClass(AuditEventEntity.class);
+
+        service.record(
+                AuditEventType.TASK,
+                AuditResult.SUCCESS,
+                "approved",
+                AuditContext.task("MSMod", 2, "proc-1", "task-1", "REQ-1", "TAApprove")
+        );
+
+        verify(repository).save(captor.capture());
+        assertThat(captor.getValue().getWorkflowKey()).isEqualTo("MSMod");
+        assertThat(captor.getValue().getWorkflowVersion()).isEqualTo(2);
+        assertThat(captor.getValue().getProcessInstanceId()).isEqualTo("proc-1");
+        assertThat(captor.getValue().getTaskId()).isEqualTo("task-1");
+        assertThat(captor.getValue().getBusinessKey()).isEqualTo("REQ-1");
+        assertThat(captor.getValue().getActionCode()).isEqualTo("TAApprove");
+        assertThat(captor.getValue().getActorUserId()).isEqualTo("U1");
+        assertThat(captor.getValue().getActorGroups()).isEqualTo("GROUP_TA Admin");
+        assertThat(captor.getValue().getCorrelationId()).isEqualTo("corr-1");
     }
 
     @Test

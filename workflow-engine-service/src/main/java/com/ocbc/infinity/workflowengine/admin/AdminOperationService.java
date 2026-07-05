@@ -3,6 +3,7 @@ package com.ocbc.infinity.workflowengine.admin;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.ocbc.infinity.workflowengine.audit.AuditContext;
 import com.ocbc.infinity.workflowengine.audit.AuditService;
 import com.ocbc.infinity.workflowengine.common.AuditEventType;
 import com.ocbc.infinity.workflowengine.common.AuditResult;
@@ -106,7 +107,12 @@ public class AdminOperationService {
         }
 
         if (request.dryRun()) {
-            auditService.record(AuditEventType.MIGRATION, AuditResult.SUCCESS, "Migration dry run passed for " + workflowKey);
+            auditService.record(
+                    AuditEventType.MIGRATION,
+                    AuditResult.SUCCESS,
+                    "Migration dry run passed for " + workflowKey,
+                    new AuditContext(workflowKey, request.toVersion(), null, null, null, "MigrationDryRun", null)
+            );
             return "Migration dry run passed for " + request.processInstanceIds().size() + " process instance(s)";
         }
 
@@ -115,7 +121,12 @@ public class AdminOperationService {
                     .migrateToProcessDefinition(targetVersion.getFlowableProcessDefinitionId())
                     .migrate(processInstanceId);
         }
-        auditService.record(AuditEventType.MIGRATION, AuditResult.SUCCESS, "Migrated " + request.processInstanceIds().size() + " instance(s) for " + workflowKey);
+        auditService.record(
+                AuditEventType.MIGRATION,
+                AuditResult.SUCCESS,
+                "Migrated " + request.processInstanceIds().size() + " instance(s) for " + workflowKey,
+                new AuditContext(workflowKey, request.toVersion(), null, null, null, "Migration", null)
+        );
         return "Migrated " + request.processInstanceIds().size() + " process instance(s)";
     }
 

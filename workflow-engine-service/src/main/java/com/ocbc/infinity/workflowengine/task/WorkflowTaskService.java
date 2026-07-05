@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.ocbc.infinity.workflowengine.audit.AuditContext;
 import com.ocbc.infinity.workflowengine.audit.AuditService;
 import com.ocbc.infinity.workflowengine.common.AuditEventType;
 import com.ocbc.infinity.workflowengine.common.AuditResult;
@@ -85,7 +86,7 @@ public class WorkflowTaskService {
         var user = identityService.currentUser();
         assertCanClaim(task, user);
         taskService.claim(taskId, user.userId());
-        auditService.record(AuditEventType.TASK, AuditResult.SUCCESS, "Claimed task " + taskId);
+        auditService.record(AuditEventType.TASK, AuditResult.SUCCESS, "Claimed task " + taskId, taskAuditContext(task, null));
         return toSummary(taskService.createTaskQuery().taskId(taskId).singleResult());
     }
 
@@ -97,7 +98,7 @@ public class WorkflowTaskService {
             throw new ApiException(ErrorCode.UNAUTHORIZED, HttpStatus.FORBIDDEN, "Only the task assignee can unclaim this task");
         }
         taskService.unclaim(taskId);
-        auditService.record(AuditEventType.TASK, AuditResult.SUCCESS, "Unclaimed task " + taskId);
+        auditService.record(AuditEventType.TASK, AuditResult.SUCCESS, "Unclaimed task " + taskId, taskAuditContext(task, null));
         return toSummary(taskService.createTaskQuery().taskId(taskId).singleResult());
     }
 
@@ -160,8 +161,29 @@ public class WorkflowTaskService {
             }
         }
 
-        auditService.record(AuditEventType.TASK, AuditResult.SUCCESS, "Completed action " + request.actionCode());
+        auditService.record(
+                AuditEventType.TASK,
+                AuditResult.SUCCESS,
+                "Completed action " + request.actionCode(),
+                taskAuditContext(task, request.actionCode(), variables)
+        );
         return new CompleteTaskResponse(taskId, request.actionCode(), evaluation.decision(), evaluation.businessStatus(), completed);
+    }
+
+    private AuditContext taskAuditContext(Task task, String actionCode) {
+        var variables = runtimeService.getVariables(task.getProcessInstanceId());
+        return taskAuditContext(task, actionCode, variables == null ? Map.of() : variables);
+    }
+
+    private AuditContext taskAuditContext(Task task, String actionCode, Map<String, Object> variables) {
+        return AuditContext.task(
+                stringVariable(variables, "workflowKey"),
+                intVariable(variables, "workflowVersion"),
+                task.getProcessInstanceId(),
+                task.getId(),
+                stringVariable(variables, "requestNumber"),
+                actionCode
+        );
     }
 
     private boolean claimIfNeeded(Task task, String userId) {

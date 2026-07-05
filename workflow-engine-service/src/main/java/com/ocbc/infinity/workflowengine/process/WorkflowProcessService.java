@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.ocbc.infinity.workflowengine.audit.AuditContext;
 import com.ocbc.infinity.workflowengine.audit.AuditService;
 import com.ocbc.infinity.workflowengine.common.AuditEventType;
 import com.ocbc.infinity.workflowengine.common.AuditResult;
@@ -89,7 +90,12 @@ public class WorkflowProcessService {
                 businessKey,
                 variables
         );
-        auditService.record(AuditEventType.PROCESS, AuditResult.SUCCESS, "Started process " + instance.getId());
+        auditService.record(
+                AuditEventType.PROCESS,
+                AuditResult.SUCCESS,
+                "Started process " + instance.getId(),
+                AuditContext.process(request.workflowKey(), version.getVersionNo(), instance.getId(), businessKey)
+        );
         return query(instance.getId());
     }
 
@@ -126,7 +132,20 @@ public class WorkflowProcessService {
             );
         }
         terminateProcessInstance(instance.getProcessDefinitionId(), processInstanceId, request.reason());
-        auditService.record(AuditEventType.PROCESS, AuditResult.SUCCESS, "Cancelled process " + processInstanceId);
+        auditService.record(
+                AuditEventType.PROCESS,
+                AuditResult.SUCCESS,
+                "Cancelled process " + processInstanceId,
+                new AuditContext(
+                        stringVariable(variables, "workflowKey"),
+                        intVariable(variables, "workflowVersion"),
+                        processInstanceId,
+                        null,
+                        instance.getBusinessKey(),
+                        actionCode,
+                        null
+                )
+        );
     }
 
     @Transactional(readOnly = true)

@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.HexFormat;
 
+import com.ocbc.infinity.workflowengine.audit.AuditContext;
 import com.ocbc.infinity.workflowengine.audit.AuditService;
 import com.ocbc.infinity.workflowengine.common.AuditEventType;
 import com.ocbc.infinity.workflowengine.common.AuditResult;
@@ -82,7 +83,12 @@ public class WorkflowDeploymentService {
         }
         definitionRepository.save(definition);
 
-        auditService.record(AuditEventType.DEPLOYMENT, AuditResult.SUCCESS, "Deployed workflow " + metadata.workflowKey());
+        auditService.record(
+                AuditEventType.DEPLOYMENT,
+                AuditResult.SUCCESS,
+                "Deployed workflow " + metadata.workflowKey(),
+                AuditContext.workflow(metadata.workflowKey())
+        );
         return toResponse(definition.getWorkflowKey(), version);
     }
 
@@ -96,7 +102,12 @@ public class WorkflowDeploymentService {
         var user = identityService.currentUser();
         var version = createFlowableVersion(definition, bpmnFile, metadata, latest + 1, Instant.now(clock), user.userId());
         versionRepository.save(version);
-        auditService.record(AuditEventType.VERSION, AuditResult.SUCCESS, "Deployed new version for " + workflowKey);
+        auditService.record(
+                AuditEventType.VERSION,
+                AuditResult.SUCCESS,
+                "Deployed new version for " + workflowKey,
+                new AuditContext(workflowKey, version.getVersionNo(), null, null, null, null, null)
+        );
         return toResponse(workflowKey, version);
     }
 

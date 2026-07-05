@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.ocbc.infinity.workflowengine.audit.AuditContext;
 import com.ocbc.infinity.workflowengine.audit.AuditService;
 import com.ocbc.infinity.workflowengine.common.AuditEventType;
 import com.ocbc.infinity.workflowengine.common.AuditResult;
@@ -77,9 +78,19 @@ public class TaskNotificationService {
                     body,
                     Map.of("taskId", task.getId(), "processInstanceId", task.getProcessInstanceId())
             ));
-            auditService.record(AuditEventType.NOTIFICATION, AuditResult.SUCCESS, "Sent user-task notification for " + task.getId());
+            auditService.record(
+                    AuditEventType.NOTIFICATION,
+                    AuditResult.SUCCESS,
+                    "Sent user-task notification for " + task.getId(),
+                    AuditContext.task(null, null, task.getProcessInstanceId(), task.getId(), null, "TaskCreated")
+            );
         } catch (RuntimeException exception) {
-            auditService.record(AuditEventType.NOTIFICATION, AuditResult.FAILURE, "Failed user-task notification for " + task.getId());
+            auditService.record(
+                    AuditEventType.NOTIFICATION,
+                    AuditResult.FAILURE,
+                    "Failed user-task notification for " + task.getId(),
+                    AuditContext.task(null, null, task.getProcessInstanceId(), task.getId(), null, "TaskCreated")
+            );
         }
     }
 

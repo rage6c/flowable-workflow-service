@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.ocbc.infinity.workflowengine.audit.AuditContext;
 import com.ocbc.infinity.workflowengine.audit.AuditService;
 import com.ocbc.infinity.workflowengine.common.AuditEventType;
 import com.ocbc.infinity.workflowengine.common.AuditResult;
@@ -88,14 +89,24 @@ public class CallbackTimeoutService {
             persistRetryCorrelation(timedOutCorrelation, response, now, attempt);
             runtimeService.setVariable(timedOutCorrelation.getProcessInstanceId(), "backendCorrelationId", response.backendCorrelationId());
             runtimeService.setVariable(timedOutCorrelation.getProcessInstanceId(), "backendStatus", response.status());
-            auditService.record(AuditEventType.CALLBACK, AuditResult.SUCCESS, "Retried callback " + timedOutCorrelation.getBackendCorrelationId());
+            auditService.record(
+                    AuditEventType.CALLBACK,
+                    AuditResult.SUCCESS,
+                    "Retried callback " + timedOutCorrelation.getBackendCorrelationId(),
+                    callbackContext(timedOutCorrelation)
+            );
         } catch (RuntimeException exception) {
             timedOutCorrelation.setStatus(CallbackStatus.FAILED);
             timedOutCorrelation.setUpdatedOn(now);
             timedOutCorrelation.setLastErrorCode(exception.getClass().getSimpleName());
             timedOutCorrelation.setLastErrorMessage(exception.getMessage());
             repository.save(timedOutCorrelation);
-            auditService.record(AuditEventType.CALLBACK, AuditResult.FAILURE, "Callback retry failed " + timedOutCorrelation.getBackendCorrelationId());
+            auditService.record(
+                    AuditEventType.CALLBACK,
+                    AuditResult.FAILURE,
+                    "Callback retry failed " + timedOutCorrelation.getBackendCorrelationId(),
+                    callbackContext(timedOutCorrelation)
+            );
         }
     }
 
@@ -150,7 +161,12 @@ public class CallbackTimeoutService {
         );
         runtimeService.setVariables(correlation.getProcessInstanceId(), variables);
         triggerWaitingExecution(correlation);
-        auditService.record(AuditEventType.CALLBACK, AuditResult.FAILURE, "Callback timed out " + correlation.getBackendCorrelationId());
+        auditService.record(
+                AuditEventType.CALLBACK,
+                AuditResult.FAILURE,
+                "Callback timed out " + correlation.getBackendCorrelationId(),
+                callbackContext(correlation)
+        );
     }
 
     private void triggerWaitingExecution(CallbackCorrelationEntity correlation) {
@@ -162,5 +178,15 @@ public class CallbackTimeoutService {
 
     private static String valueOrEmpty(String value) {
         return value == null ? "" : value;
+    }
+
+    private static AuditContext callbackContext(CallbackCorrelationEntity correlation) {
+        return AuditContext.callback(new AuditContext.CallbackDetails(
+                correlation.getWorkflowKey(),
+                correlation.getWorkflowVersion(),
+                correlation.getProcessInstanceId(),
+                correlation.getOperation(),
+                correlation.getBackendCorrelationId()
+        ));
     }
 }
